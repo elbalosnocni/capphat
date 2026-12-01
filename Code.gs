@@ -9,7 +9,10 @@ const CFG = {
   SPREADSHEET_ID: '104qjjB2yDTrD6CJOGOxf-RmLnDDKZX4rlNGGnnq4swo', // Khuyen nghi dien ID Google Sheet de Web App mo dung file
   SHEET_NAME: 'DanhSachPhatQua',
   TIME_ZONE: 'Asia/Ho_Chi_Minh',
-  HEADERS: ['ID_The_Tu','Ma_NV','So_Phu','Ho_Ten','Bo_Phan','Loai_Qua','Trang_Thai','Thoi_Gian_Nhan','Quay_Phat']
+  HEADERS: ['ID_The_Tu','Ma_NV','So_Phu','Ho_Ten','Bo_Phan','Loai_Qua','Trang_Thai','Thoi_Gian_Nhan','Quay_Phat'],
+  GIFT_SHEET_NAME: 'LoaiQua',
+  GIFT_HEADERS: ['Loai_Qua','Mau_Ma'],
+  GIFT_PALETTE: ['#dbeafe','#dcfce7','#ffedd5','#f3e8ff','#ffe4e6','#ccfbf1','#fef9c3','#e0e7ff','#fce7f3','#ecfccb','#cffafe','#f1f5f9']
 };
 
 function doGet(e) {
@@ -68,7 +71,7 @@ function readAllEmployees_() {
 function listEmployees_() {
   const data=readAllEmployees_();
   const done=data.filter(x=>isDone_(x.trangThai)).length;
-  return {success:true,data:data.map(publicEmployee_),stats:{total:data.length,done:done,remain:data.length-done}};
+  return {success:true,data:data.map(publicEmployee_),giftTypes:syncGiftTypes_(),stats:{total:data.length,done:done,remain:data.length-done}};
 }
 function rowToObj_(r,rowIndex,stt) {
   return {rowIndex:rowIndex,stt:stt||0,idTheTu:String(r[0]||'').trim(),maNV:String(r[1]||'').trim(),
@@ -164,8 +167,58 @@ function undoGift_(p) {
   } finally { lock.releaseLock(); }
 }
 
-/** Chạy thủ công một lần để tạo/kiểm tra tab. Không chèn dữ liệu mẫu. */
+/** Tạo/đọc tab cấu hình loại quà. Màu đã lưu sẽ không tự thay đổi. */
+function giftSheet_() {
+  const ss=db_();
+  let sh=ss.getSheetByName(CFG.GIFT_SHEET_NAME);
+  if (!sh) sh=ss.insertSheet(CFG.GIFT_SHEET_NAME);
+  if (sh.getLastRow()===0 || sh.getRange(1,1,1,2).getDisplayValues()[0].every(v=>!String(v).trim())) {
+    sh.getRange(1,1,1,2).setValues([CFG.GIFT_HEADERS]);
+    sh.setFrozenRows(1);
+    sh.getRange(1,1,1,2).setFontWeight('bold').setBackground('#173b73').setFontColor('#ffffff');
+    sh.setColumnWidth(1,240); sh.setColumnWidth(2,120);
+    sh.getRange('A1').setNote('Tên loại quà phải khớp với cột Loai_Qua trong tab DanhSachPhatQua.');
+    sh.getRange('B1').setNote('Mã màu HEX, ví dụ #dbeafe. Có thể sửa màu tại đây.');
+  }
+  return sh;
+}
+function syncGiftTypes_() {
+  const sh=giftSheet_();
+  const last=sh.getLastRow();
+  const rows=last>=2?sh.getRange(2,1,last-1,2).getDisplayValues():[];
+  const byName={};
+  rows.forEach((r,i)=>{const name=String(r[0]||'').trim(), key=norm_(name), color=String(r[1]||'').trim(); if(name) byName[key]={name:name,color:/^#[0-9a-fA-F]{6}$/.test(color)?color.toLowerCase():'' ,row:i+2};});
+  const usedExisting=new Set(Object.values(byName).map(x=>x.color).filter(Boolean));
+  Object.keys(byName).forEach(key=>{
+    const item=byName[key];
+    if(!item.color){
+      item.color=CFG.GIFT_PALETTE.find(c=>!usedExisting.has(c))||CFG.GIFT_PALETTE[(item.row-2)%CFG.GIFT_PALETTE.length];
+      usedExisting.add(item.color);
+      sh.getRange(item.row,2).setValue(item.color);
+    }
+    sh.getRange(item.row,2).setBackground(item.color).setFontColor('#172033');
+  });
+  const employees=readAllEmployees_();
+  const names=[...new Map(employees.map(e=>[norm_(e.loaiQua),String(e.loaiQua||'').trim()])).values()].filter(Boolean).sort((a,b)=>a.localeCompare(b,'vi'));
+  const missing=names.filter(name=>!byName[norm_(name)]);
+  if(missing.length) {
+    const used=new Set(Object.values(byName).map(x=>x.color.toLowerCase()).filter(Boolean));
+    const additions=missing.map((name,i)=>{
+      const color=CFG.GIFT_PALETTE.find(c=>!used.has(c))||CFG.GIFT_PALETTE[(Object.keys(byName).length+i)%CFG.GIFT_PALETTE.length];
+      used.add(color); return [name,color];
+    });
+    sh.getRange(sh.getLastRow()+1,1,additions.length,2).setValues(additions);
+    SpreadsheetApp.flush();
+    additions.forEach((r,i)=>{const cell=sh.getRange(sh.getLastRow()-additions.length+1+i,2);cell.setBackground(r[1]).setFontColor('#172033');});
+    additions.forEach(r=>{byName[norm_(r[0])]={name:r[0],color:r[1]};});
+  }
+  return Object.keys(byName).map(k=>({name:byName[k].name,color:byName[k].color||'#e2e8f0'}));
+}
+
+/** Chạy thủ công một lần để tạo hai tab và đồng bộ loại quà hiện có. */
 function setupPhatQua() {
   const sh=sheet_();
-  return 'Đã sẵn sàng tab '+sh.getName()+'. Hãy nhập danh sách nhân viên thật vào các cột A:F.';
+  const gift=giftSheet_();
+  const types=syncGiftTypes_();
+  return 'Đã sẵn sàng tab '+sh.getName()+' và '+gift.getName()+'. Đã đồng bộ '+types.length+' loại quà.';
 }

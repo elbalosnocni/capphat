@@ -50,3 +50,20 @@ LƯU Ý QUAN TRỌNG
 - CẢNH BÁO BẢO MẬT: Web App hiện vẫn chưa có PIN/đăng nhập phân quyền. Nếu triển khai quyền truy cập Anyone, người biết URL API có thể gọi trực tiếp thao tác phát/hoàn tác. Ẩn ID thẻ khỏi phản hồi trình duyệt không thay thế xác thực người vận hành. Nên bổ sung đăng nhập Google Workspace hoặc cơ chế xác thực phía máy chủ trước khi dùng ở quy mô thực tế.
 - Nên sao lưu Google Sheet trước ngày phát quà. Không bật quyền chỉnh sửa Sheet công khai.
 - Đây là bản mã nguồn đã tích hợp theo hai ZIP đầu vào; cần thay URL Web App và kiểm thử thực tế với thẻ/đầu đọc tại đơn vị trước khi vận hành chính thức.
+
+PHAN BIET MAU LOAI QUA (BAN CAP NHAT)
+- Danh sach tu dong hien chu giai mau theo cac loai qua dang co trong Google Sheets.
+- Moi ten loai qua co mot mau rieng (toi da 12 mau phan biet); cung mot loai qua se cung mau tren bang danh sach va ket qua quet the.
+- Khi thay doi ten/bo sung loai qua trong cot Loai_Qua, tai lai trang de cap nhat chu giai mau.
+- Mau chi la dau hieu nhan dien; ten loai qua van duoc hien thi day du de tranh nham lan.
+
+TAB CAU HINH LOAI QUA VA MAU (BAN MOI)
+-------------------------------------
+- Chay setupPhatQua() mot lan trong Apps Script. He thong tao them tab LoaiQua.
+- Tab LoaiQua co 2 cot: A = Loai_Qua, B = Mau_Ma (ma HEX, vi du #dbeafe).
+- Cac ten loai qua dang co trong cot F (Loai_Qua) cua DanhSachPhatQua se duoc tu dong dong bo vao tab LoaiQua.
+- Moi loai qua moi duoc them se duoc cap mau mac dinh va ghi vao tab LoaiQua. Mau da co trong tab se khong bi tu dong doi.
+- Muon doi mau: sua truc tiep cot B cua dong tuong ung, dung dinh dang #RRGGBB (vi du #ffcc00). Khong can sua HTML.
+- Ten o cot A can khop voi ten loai qua trong DanhSachPhatQua; he thong bo qua khac biet chu hoa/thuong, dau va khoang trang khi doi chieu.
+- API list tra them danh sach ten/mau tu tab LoaiQua; index.html su dung bang mau nay cho chu giai, bang nhan vien va ket qua quet the.
+- Neu them loai qua moi trong DanhSachPhatQua, bam Lam moi du lieu tren giao dien; backend se tu dong them loai qua do vao tab LoaiQua voi mau mac dinh. Sau do co the vao Sheet sua mau neu muon.

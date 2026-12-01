@@ -20,6 +20,7 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.toolbar input,.toolbar select{padding:9px;border:1px solid #cbd5e1;border-radius:7px}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:10px 9px;border-bottom:1px solid #e8edf4;text-align:left;font-size:13px}th{background:#f8fafc;color:#475569;position:sticky;top:0}
 .tag{padding:4px 8px;border-radius:20px;font-weight:700;font-size:11px;background:#e2e8f0}.tag.done{background:#fee2e2;color:#991b1b}.tag.wait{background:#dcfce7;color:#166534}
+.gift-tag{display:inline-flex;align-items:center;padding:5px 10px;border-radius:7px;font-size:12px;font-weight:800;border:1px solid transparent;white-space:nowrap}.gift-legend{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.gift-legend-label{font-size:12px;font-weight:800;color:#475569;margin-right:2px}
 .camera{display:none;margin-top:12px}.camera video{width:100%;max-height:320px;background:#111;border-radius:8px}.hidden{display:none}
 @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.scanrow{flex-wrap:wrap}.scanrow input{flex-basis:100%}.name{font-size:22px}}
 </style>
@@ -42,33 +43,49 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 <section class="panel" style="margin-top:14px">
 <h2>2. Danh sách phát quà</h2>
 <div class="toolbar"><input id="filter" placeholder="Lọc mã, tên, bộ phận..." oninput="renderTable()"><select id="statusFilter" onchange="renderTable()"><option value="ALL">Tất cả trạng thái</option><option value="WAIT">Chưa nhận</option><option value="DONE">Đã nhận</option></select><input id="desk" placeholder="Tên quầy phát" value="Quầy 1" style="max-width:150px"></div>
-<div class="tablewrap"><table><thead><tr><th>STT</th><th>Mã NV</th><th>Số phụ</th><th>Họ tên</th><th>Bộ phận</th><th>Loại quà</th><th>Trạng thái</th><th>Thời gian</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+<div id="giftLegend" class="gift-legend"></div><div class="tablewrap"><table><thead><tr><th>STT</th><th>Mã NV</th><th>Số phụ</th><th>Họ tên</th><th>Bộ phận</th><th>Loại quà</th><th>Trạng thái</th><th>Thời gian</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
 </section>
 </main>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyteY9GaU-QDsf8uZgn00tD9vMR4jMORc8OUrG9a1Hhr5I81fa9BdvQqrDIs6QHCnxb/exec';
-let employees=[], cameraStream=null, busy=false, currentEmployee=null, ocrWorker=null;
+let employees=[], giftTypes=[], cameraStream=null, busy=false, currentEmployee=null, ocrWorker=null;
 const $=id=>document.getElementById(id);
 function isDone(e){return /đã nhận|da nhan|đã phát|da phat/i.test(e.trangThai||'')}
+// Màu được quản lý tập trung trong tab LoaiQua của Google Sheets.
+let giftColorMap={};
+function setGiftTypes(rows){
+ giftTypes=Array.isArray(rows)?rows:[];
+ giftColorMap={};
+ giftTypes.forEach(x=>{const key=norm(x.name||'');if(key)giftColorMap[key]=/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#e2e8f0'});
+}
+function giftBadge(name){
+ const label=String(name||'Chưa cấu hình loại quà').trim()||'Chưa cấu hình loại quà';
+ const color=giftColorMap[norm(label)]||'#e2e8f0';
+ return `<span class="gift-tag" style="background:${color};color:#172033;border-color:${color}">${esc(label)}</span>`;
+}
+function renderGiftLegend(){
+ const names=giftTypes.length?giftTypes.map(x=>x.name):[...new Set(employees.map(e=>(e.loaiQua||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+ $('giftLegend').innerHTML=names.length?'<span class="gift-legend-label">MÀU LOẠI QUÀ:</span>'+names.map(n=>giftBadge(n)).join(''):'<span class="muted">Chưa có dữ liệu loại quà để phân màu.</span>';
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function apiGet(action){const r=await fetch(API_URL+'?action='+encodeURIComponent(action),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function loadData(){
- try{const r=await apiGet('list');if(!r.success)throw Error(r.message||'Không tải được dữ liệu');employees=r.data||[];$('total').textContent=r.stats?.total??employees.length;$('done').textContent=r.stats?.done??employees.filter(isDone).length;$('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;renderTable();$('scanInput').focus()}
+ try{const r=await apiGet('list');if(!r.success)throw Error(r.message||'Không tải được dữ liệu');employees=r.data||[];setGiftTypes(r.giftTypes||[]);$('total').textContent=r.stats?.total??employees.length;$('done').textContent=r.stats?.done??employees.filter(isDone).length;$('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;renderGiftLegend();renderTable();$('scanInput').focus()}
  catch(e){showBanner('bad','Lỗi kết nối Google Sheets: '+e.message,'','')}
 }
 function renderTable(){
  const q=norm($('filter').value),f=$('statusFilter').value;const body=$('tbody');body.innerHTML='';
  employees.forEach(e=>{if(f==='DONE'&&!isDone(e)||f==='WAIT'&&isDone(e))return;
  const hay=norm([e.stt,e.maNV,e.soPhu,e.hoTen,e.boPhan].join(' '));if(q&&!hay.includes(q))return;
- const tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(e.stt||'-')}</b></td><td><b>${esc(e.maNV||'-')}</b></td><td>${esc(e.soPhu||'-')}</td><td><b>${esc(e.hoTen)}</b></td><td>${esc(e.boPhan||'-')}</td><td>${esc(e.loaiQua||'-')}</td><td><span class="tag ${isDone(e)?'done':'wait'}">${isDone(e)?'Đã nhận':'Chưa nhận'}</span></td><td>${esc(e.thoiGian||'-')}</td><td>${isDone(e)?'':`<button class="good" onclick="selectAndClaim(${e.rowIndex})">Phát quà</button>`}</td>`;body.appendChild(tr)});
+ const tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(e.stt||'-')}</b></td><td><b>${esc(e.maNV||'-')}</b></td><td>${esc(e.soPhu||'-')}</td><td><b>${esc(e.hoTen)}</b></td><td>${esc(e.boPhan||'-')}</td><td>${e.loaiQua?giftBadge(e.loaiQua):'<span class="muted">Chưa cấu hình</span>'}</td><td><span class="tag ${isDone(e)?'done':'wait'}">${isDone(e)?'Đã nhận':'Chưa nhận'}</span></td><td>${esc(e.thoiGian||'-')}</td><td>${isDone(e)?'':`<button class="good" onclick="selectAndClaim(${e.rowIndex})">Phát quà</button>`}</td>`;body.appendChild(tr)});
 }
 function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function showBanner(kind,title,emp,detail){
  const b=$('banner');b.className=kind;b.style.display='block';
  if(!emp){b.innerHTML=`<b>${esc(title)}</b><div>${esc(detail||'')}</div>`;return}
  const done=isDone(emp);
- b.innerHTML=`<div><b>${done?'⛔ ĐÃ NHẬN QUÀ':'✓ ĐÚNG NHÂN VIÊN - CHƯA NHẬN'}</b></div><div class="name">${esc(emp.hoTen)}</div><div class="meta"><b>STT trong danh sách: ${esc(emp.stt||'-')}</b> | Mã NV: ${esc(emp.maNV||'-')} | Số phụ: ${esc(emp.soPhu||'-')}<br><b>Bộ phận:</b> ${esc(emp.boPhan||'Chưa cập nhật')}</div><div class="gift">🎁 ${esc(emp.loaiQua||'Chưa cấu hình loại quà')}</div><div>${done?'Đã nhận lúc: '+esc(emp.thoiGian)+' | '+esc(emp.quayPhat):'Sẵn sàng xác nhận phát quà'}</div><div class="actions">${done?`<button class="danger" onclick="undo(${emp.rowIndex})">Hoàn tác</button>`:`<button class="good" onclick="claim(${emp.rowIndex})">✔ Xác nhận đã trao quà</button>`}<button class="secondary" onclick="clearResult()">Quét người tiếp theo</button></div>`;
+ b.innerHTML=`<div><b>${done?'⛔ ĐÃ NHẬN QUÀ':'✓ ĐÚNG NHÂN VIÊN - CHƯA NHẬN'}</b></div><div class="name">${esc(emp.hoTen)}</div><div class="meta"><b>STT trong danh sách: ${esc(emp.stt||'-')}</b> | Mã NV: ${esc(emp.maNV||'-')} | Số phụ: ${esc(emp.soPhu||'-')}<br><b>Bộ phận:</b> ${esc(emp.boPhan||'Chưa cập nhật')}</div><div class="gift">🎁 ${giftBadge(emp.loaiQua||'Chưa cấu hình loại quà')}</div><div>${done?'Đã nhận lúc: '+esc(emp.thoiGian)+' | '+esc(emp.quayPhat):'Sẵn sàng xác nhận phát quà'}</div><div class="actions">${done?`<button class="danger" onclick="undo(${emp.rowIndex})">Hoàn tác</button>`:`<button class="good" onclick="claim(${emp.rowIndex})">✔ Xác nhận đã trao quà</button>`}<button class="secondary" onclick="clearResult()">Quét người tiếp theo</button></div>`;
 }
 function clearResult(){$('banner').style.display='none';$('candidates').innerHTML='';currentEmployee=null;$('scanInput').value='';$('scanInput').focus()}
 async function lookup(){
