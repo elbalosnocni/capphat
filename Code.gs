@@ -69,9 +69,23 @@ function readAllEmployees_() {
   return data;
 }
 function listEmployees_() {
+  // Danh sách nhân viên là chức năng cốt lõi: lỗi cấu hình màu không được làm hỏng API list.
   const data=readAllEmployees_();
   const done=data.filter(x=>isDone_(x.trangThai)).length;
-  return {success:true,data:data.map(publicEmployee_),giftTypes:syncGiftTypes_(),stats:{total:data.length,done:done,remain:data.length-done}};
+  let giftTypes=[], giftConfigWarning='';
+  try {
+    giftTypes=syncGiftTypes_(data);
+  } catch (err) {
+    // Vẫn trả danh sách và cho phép quét/phát/hoàn tác khi tab LoaiQua gặp sự cố.
+    giftConfigWarning='Không tải được cấu hình màu loại quà: '+(err.message||String(err));
+  }
+  return {
+    success:true,
+    data:data.map(publicEmployee_),
+    giftTypes:giftTypes,
+    giftConfigWarning:giftConfigWarning,
+    stats:{total:data.length,done:done,remain:data.length-done}
+  };
 }
 function rowToObj_(r,rowIndex,stt) {
   return {rowIndex:rowIndex,stt:stt||0,idTheTu:String(r[0]||'').trim(),maNV:String(r[1]||'').trim(),
@@ -182,37 +196,57 @@ function giftSheet_() {
   }
   return sh;
 }
-function syncGiftTypes_() {
+function syncGiftTypes_(employees) {
   const sh=giftSheet_();
   const last=sh.getLastRow();
   const rows=last>=2?sh.getRange(2,1,last-1,2).getDisplayValues():[];
-  const byName={};
-  rows.forEach((r,i)=>{const name=String(r[0]||'').trim(), key=norm_(name), color=String(r[1]||'').trim(); if(name) byName[key]={name:name,color:/^#[0-9a-fA-F]{6}$/.test(color)?color.toLowerCase():'' ,row:i+2};});
-  const usedExisting=new Set(Object.values(byName).map(x=>x.color).filter(Boolean));
+  const byName=Object.create(null);
+  const usedColors=new Set();
+
+  // Giữ cấu hình đầu tiên cho mỗi tên sau chuẩn hóa.
+  rows.forEach((r,i)=>{
+    const name=String(r[0]||'').trim(), key=norm_(name);
+    if(!name || !key || Object.prototype.hasOwnProperty.call(byName,key)) return;
+    const rawColor=String(r[1]||'').trim();
+    const color=/^#[0-9a-fA-F]{6}$/.test(rawColor)?rawColor.toLowerCase():'';
+    byName[key]={name:name,color:color,row:i+2};
+    if(color) usedColors.add(color);
+  });
+
+  // Chỉ ghi màu thiếu/không hợp lệ, tránh ghi lại toàn bộ sheet mỗi lần tải trang.
   Object.keys(byName).forEach(key=>{
     const item=byName[key];
     if(!item.color){
-      item.color=CFG.GIFT_PALETTE.find(c=>!usedExisting.has(c))||CFG.GIFT_PALETTE[(item.row-2)%CFG.GIFT_PALETTE.length];
-      usedExisting.add(item.color);
-      sh.getRange(item.row,2).setValue(item.color);
+      item.color=CFG.GIFT_PALETTE.find(c=>!usedColors.has(c))
+        || CFG.GIFT_PALETTE[(item.row-2)%CFG.GIFT_PALETTE.length];
+      usedColors.add(item.color);
+      sh.getRange(item.row,2).setValue(item.color).setBackground(item.color).setFontColor('#172033');
     }
-    sh.getRange(item.row,2).setBackground(item.color).setFontColor('#172033');
   });
-  const employees=readAllEmployees_();
-  const names=[...new Map(employees.map(e=>[norm_(e.loaiQua),String(e.loaiQua||'').trim()])).values()].filter(Boolean).sort((a,b)=>a.localeCompare(b,'vi'));
-  const missing=names.filter(name=>!byName[norm_(name)]);
+
+  const employeeRows=Array.isArray(employees)?employees:readAllEmployees_();
+  const names=[...new Map(employeeRows
+    .map(e=>[norm_(e.loaiQua),String(e.loaiQua||'').trim()])
+    .filter(([key,name])=>key && name)).values()]
+    .sort((a,b)=>a.localeCompare(b,'vi'));
+  const missing=names.filter(name=>!Object.prototype.hasOwnProperty.call(byName,norm_(name)));
+
   if(missing.length) {
-    const used=new Set(Object.values(byName).map(x=>x.color.toLowerCase()).filter(Boolean));
+    const startRow=sh.getLastRow()+1;
     const additions=missing.map((name,i)=>{
-      const color=CFG.GIFT_PALETTE.find(c=>!used.has(c))||CFG.GIFT_PALETTE[(Object.keys(byName).length+i)%CFG.GIFT_PALETTE.length];
-      used.add(color); return [name,color];
+      const color=CFG.GIFT_PALETTE.find(c=>!usedColors.has(c))
+        || CFG.GIFT_PALETTE[(Object.keys(byName).length+i)%CFG.GIFT_PALETTE.length];
+      usedColors.add(color);
+      byName[norm_(name)]={name:name,color:color,row:startRow+i};
+      return [name,color];
     });
-    sh.getRange(sh.getLastRow()+1,1,additions.length,2).setValues(additions);
-    SpreadsheetApp.flush();
-    additions.forEach((r,i)=>{const cell=sh.getRange(sh.getLastRow()-additions.length+1+i,2);cell.setBackground(r[1]).setFontColor('#172033');});
-    additions.forEach(r=>{byName[norm_(r[0])]={name:r[0],color:r[1]};});
+    sh.getRange(startRow,1,additions.length,2).setValues(additions);
+    additions.forEach((r,i)=>{
+      sh.getRange(startRow+i,2).setBackground(r[1]).setFontColor('#172033');
+    });
   }
-  return Object.keys(byName).map(k=>({name:byName[k].name,color:byName[k].color||'#e2e8f0'}));
+
+  return Object.keys(byName).map(key=>({name:byName[key].name,color:byName[key].color||'#e2e8f0'}));
 }
 
 /** Chạy thủ công một lần để tạo hai tab và đồng bộ loại quà hiện có. */

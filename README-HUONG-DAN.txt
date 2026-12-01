@@ -67,3 +67,12 @@ TAB CAU HINH LOAI QUA VA MAU (BAN MOI)
 - Ten o cot A can khop voi ten loai qua trong DanhSachPhatQua; he thong bo qua khac biet chu hoa/thuong, dau va khoang trang khi doi chieu.
 - API list tra them danh sach ten/mau tu tab LoaiQua; index.html su dung bang mau nay cho chu giai, bang nhan vien va ket qua quet the.
 - Neu them loai qua moi trong DanhSachPhatQua, bam Lam moi du lieu tren giao dien; backend se tu dong them loai qua do vao tab LoaiQua voi mau mac dinh. Sau do co the vao Sheet sua mau neu muon.
+
+
+KHA NANG ON DINH VA TOI UU (BAN DA HIEU CHINH)
+---------------------------------------------
+- API danh sach nhan vien khong con phu thuoc vao viec doc/ghi tab LoaiQua. Neu tab cau hinh mau gap loi, danh sach nhan vien van duoc tra ve de tiep tuc quet the, phat qua va hoan tac.
+- Backend dung lai du lieu nhan vien da doc khi dong bo loai qua, tranh doc sheet nhan vien lap lai.
+- Dong bo mau chi ghi cac dong mau con thieu/khong hop le; khong ghi lai toan bo tab LoaiQua moi lan tai trang.
+- Ten loai qua duoc doi chieu sau khi chuan hoa; cac ten trung nhau do khac dau/khoang trang khong tao them mau trung lap trong danh sach API.
+- Da kiem tra cu phap JavaScript cua Code.gs va script giao dien bang Node.js. Chua the kiem thu truc tiep Apps Script, Google Sheets, camera/QR/OCR va dau doc the trong moi truong van hanh thuc te.
