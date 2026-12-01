@@ -6,7 +6,7 @@
  *       Trang_Thai, Thoi_Gian_Nhan, Quay_Phat
  */
 const CFG = {
-  SPREADSHEET_ID: '', // Khuyen nghi dien ID Google Sheet de Web App mo dung file
+  SPREADSHEET_ID: '104qjjB2yDTrD6CJOGOxf-RmLnDDKZX4rlNGGnnq4swo', // Khuyen nghi dien ID Google Sheet de Web App mo dung file
   SHEET_NAME: 'DanhSachPhatQua',
   TIME_ZONE: 'Asia/Ho_Chi_Minh',
   HEADERS: ['ID_The_Tu','Ma_NV','So_Phu','Ho_Ten','Bo_Phan','Loai_Qua','Trang_Thai','Thoi_Gian_Nhan','Quay_Phat']
