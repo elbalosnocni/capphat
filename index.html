@@ -42,8 +42,8 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 <main class="wrap">
 <div class="grid"><div class="stat"><span>Tổng nhân viên</span><b id="total">0</b></div><div class="stat"><span>Đã nhận quà</span><b id="done">0</b></div><div class="stat"><span>Chưa nhận</span><b id="remain">0</b></div></div>
 <section class="panel"><h2>1. Quét thẻ / Nhập mã</h2>
-<div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Quét thẻ USB tại đây hoặc nhập mã NV / mã thẻ..."><button id="lookupBtn" type="button">Tra cứu</button><button class="secondary" type="button" id="camBtn">📷 Camera</button></div>
-<p class="muted">Mã thẻ được gửi lên máy chủ để đối chiếu và không được trả về trình duyệt. Đầu đọc USB (keyboard wedge): click vào ô trên rồi quét; khi đầu đọc gửi Enter, hệ thống tự tra cứu.</p>
+<div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Đặt trỏ chuột tại đây để Quét thẻ hoặc nhập mã NV / mã thẻ..."><button id="lookupBtn" type="button">Tra cứu</button><button class="secondary" type="button" id="camBtn">📷 Camera</button></div>
+<p class="muted">Quét thẻ qua đầu đọc USB nếu trên máy tính hoặc nhập mã NV / mã thẻ...</p>
 <div class="camera" id="cameraBox"><video id="video" autoplay muted playsinline></video><div class="actions"><button type="button" id="qrBtn">Quét QR / mã vạch</button><button class="good" type="button" id="ocrBtn">Đọc chữ trên thẻ (OCR)</button><button class="secondary" type="button" id="camOffBtn">Tắt camera</button></div></div>
 <div id="banner"></div><div class="candidates" id="candidates"></div></section>
 <section class="panel" style="margin-top:14px"><h2>2. Danh sách phát quà</h2>
