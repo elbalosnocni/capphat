@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Phát quà công nhân</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
 <style>
 :root{--navy:#173b73;--blue:#2563eb;--bg:#f3f6fb;--line:#dbe3ef;--green:#15803d;--red:#b91c1c;--orange:#c2410c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font:15px/1.45 "Segoe UI",Arial,sans-serif}
@@ -23,147 +23,172 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .gift-tag{display:inline-flex;align-items:center;padding:5px 10px;border-radius:7px;font-size:12px;font-weight:800;border:1px solid transparent;white-space:nowrap}.gift-legend{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.gift-legend-label{font-size:12px;font-weight:800;color:#475569;margin-right:2px}
 .refresh-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.refresh-status{font-size:12px;opacity:.9}.camera{display:none;margin-top:12px}.camera video{width:100%;max-height:320px;background:#111;border-radius:8px}.hidden{display:none}
 @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.scanrow{flex-wrap:wrap}.scanrow input{flex-basis:100%}.name{font-size:22px}}
+
+#login{position:fixed;inset:0;background:#173b73ee;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#login.hidden{display:none}#login form{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:360px;box-shadow:0 10px 40px #0004}
+#login h2{font-size:20px;margin:0 0 4px}#login input{width:100%;padding:12px;margin-top:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+#login button{width:100%;margin-top:14px;padding:12px}#loginMsg{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+.userbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.userbox b{background:#ffffff26;padding:5px 10px;border-radius:20px;font-size:13px}.userbox button{padding:7px 10px;font-size:12px}
+.more{margin:10px 0}
 </style>
 </head>
 <body>
-<header><div><h1>🎁 PHÁT QUÀ CÔNG NHÂN</h1><small>Quét thẻ nhân viên • Đầu đọc USB • Ghi nhận tập trung Google Sheets</small></div><div class="refresh-tools"><button id="refreshBtn" class="secondary" type="button">↻ Làm mới dữ liệu</button><small id="refreshStatus" class="refresh-status" role="status" aria-live="polite">Chưa đồng bộ</small></div></header>
+<div id="login"><form id="loginForm" autocomplete="on"><h2>🎁 Đăng nhập quầy phát quà</h2><div class="muted">Dùng tài khoản được cấp cho quầy của bạn.</div>
+<input id="lgUser" name="username" autocomplete="username" placeholder="Tài khoản" required><input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Mật khẩu" required>
+<div id="loginMsg" role="alert"></div><button id="lgBtn" type="submit">Đăng nhập</button></form></div>
+<header><div><h1>🎁 PHÁT QUÀ CÔNG NHÂN</h1><small>Quét thẻ nhân viên • Đầu đọc USB • Ghi nhận tập trung Google Sheets</small></div>
+<div class="refresh-tools"><div class="userbox"><b id="deskLabel">—</b><button class="secondary" type="button" id="pwBtn">Đổi mật khẩu</button><button class="secondary" type="button" id="logoutBtn">Đăng xuất</button></div>
+<button id="refreshBtn" class="secondary" type="button">↻ Làm mới dữ liệu</button><small id="refreshStatus" class="refresh-status" role="status" aria-live="polite">Chưa đồng bộ</small></div></header>
 <main class="wrap">
-<div class="grid">
- <div class="stat"><span>Tổng nhân viên</span><b id="total">0</b></div>
- <div class="stat"><span>Đã nhận quà</span><b id="done">0</b></div>
- <div class="stat"><span>Chưa nhận</span><b id="remain">0</b></div>
-</div>
-<section class="panel">
-<h2>1. Quét thẻ / Nhập mã</h2>
-<div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Quét thẻ USB tại đây hoặc nhập mã NV / mã thẻ..." autofocus><button onclick="lookup()">Tra cứu</button><button class="secondary" onclick="toggleCamera()">📷 Camera</button></div>
-<p class="muted">Mã thẻ được gửi lên máy chủ để đối chiếu và không được trả về/trình bày trong danh sách hoặc kết quả trình duyệt. Đầu đọc USB loại bàn phím (keyboard wedge): click vào ô trên rồi quét thẻ. Khi đầu đọc gửi phím Enter, hệ thống tự tra cứu. Camera hỗ trợ QR/mã vạch nếu trình duyệt có BarcodeDetector.</p>
-<div class="camera" id="cameraBox"><video id="video" autoplay muted playsinline></video><div class="actions"><button onclick="scanCamera()">Quét QR / mã vạch</button><button class="good" onclick="ocrCamera()">Đọc chữ trên thẻ (OCR)</button><button class="secondary" onclick="stopCamera()">Tắt camera</button></div></div>
-<div id="banner"></div><div class="candidates" id="candidates"></div>
-</section>
-<section class="panel" style="margin-top:14px">
-<h2>2. Danh sách phát quà</h2>
-<div class="toolbar"><input id="filter" placeholder="Lọc mã, tên, bộ phận..." oninput="renderTable()"><select id="statusFilter" onchange="renderTable()"><option value="ALL">Tất cả trạng thái</option><option value="WAIT">Chưa nhận</option><option value="DONE">Đã nhận</option></select><input id="desk" placeholder="Tên quầy phát" value="Quầy 1" style="max-width:150px"></div>
-<div id="giftLegend" class="gift-legend"></div><div class="tablewrap"><table><thead><tr><th>STT</th><th>Mã NV</th><th>Số phụ</th><th>Họ tên</th><th>Bộ phận</th><th>Loại quà</th><th>Trạng thái</th><th>Thời gian</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
-</section>
+<div class="grid"><div class="stat"><span>Tổng nhân viên</span><b id="total">0</b></div><div class="stat"><span>Đã nhận quà</span><b id="done">0</b></div><div class="stat"><span>Chưa nhận</span><b id="remain">0</b></div></div>
+<section class="panel"><h2>1. Quét thẻ / Nhập mã</h2>
+<div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Quét thẻ USB tại đây hoặc nhập mã NV / mã thẻ..."><button id="lookupBtn" type="button">Tra cứu</button><button class="secondary" type="button" id="camBtn">📷 Camera</button></div>
+<p class="muted">Mã thẻ được gửi lên máy chủ để đối chiếu và không được trả về trình duyệt. Đầu đọc USB (keyboard wedge): click vào ô trên rồi quét; khi đầu đọc gửi Enter, hệ thống tự tra cứu.</p>
+<div class="camera" id="cameraBox"><video id="video" autoplay muted playsinline></video><div class="actions"><button type="button" id="qrBtn">Quét QR / mã vạch</button><button class="good" type="button" id="ocrBtn">Đọc chữ trên thẻ (OCR)</button><button class="secondary" type="button" id="camOffBtn">Tắt camera</button></div></div>
+<div id="banner"></div><div class="candidates" id="candidates"></div></section>
+<section class="panel" style="margin-top:14px"><h2>2. Danh sách phát quà</h2>
+<div class="toolbar"><input id="filter" placeholder="Lọc STT, mã, tên, bộ phận..."><select id="statusFilter"><option value="ALL">Tất cả trạng thái</option><option value="WAIT">Chưa nhận</option><option value="DONE">Đã nhận</option></select></div>
+<div id="giftLegend" class="gift-legend"></div>
+<div class="tablewrap"><table><thead><tr><th>STT</th><th>Mã NV</th><th>Số phụ</th><th>Họ tên</th><th>Bộ phận</th><th>Loại quà</th><th>Trạng thái</th><th>Thời gian / Quầy</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+<div id="moreRow" class="more muted"></div></section>
 </main>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyteY9GaU-QDsf8uZgn00tD9vMR4jMORc8OUrG9a1Hhr5I81fa9BdvQqrDIs6QHCnxb/exec';
-let employees=[], giftTypes=[], cameraStream=null, busy=false, currentEmployee=null, ocrWorker=null;
+const ROW_LIMIT=300, AUTO_REFRESH_MS=30000;
+let employees=[], giftTypes=[], giftColorMap={}, cameraStream=null, busy=false, currentEmployee=null, ocrWorker=null, loading=false, user=null, token=null, filterTimer=null;
+try{token=sessionStorage.getItem('pqToken')}catch(_){}
 const $=id=>document.getElementById(id);
-function isDone(e){return /đã nhận|da nhan|đã phát|da phat/i.test(e.trangThai||'')}
-// Màu được quản lý tập trung trong tab LoaiQua của Google Sheets.
-let giftColorMap={};
-function setGiftTypes(rows){
- giftTypes=Array.isArray(rows)?rows:[];
- giftColorMap={};
- giftTypes.forEach(x=>{const key=norm(x.name||'');if(key)giftColorMap[key]=/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#e2e8f0'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const isDone=e=>/đã nhận|da nhan|đã phát|da phat/i.test(e.trangThai||'');
+const byRow=r=>employees.find(x=>x.rowIndex===r);
+
+/* ---------- API ---------- */
+async function api(payload,timeout=25000){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),timeout);
+ try{
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,token}),redirect:'follow',signal:ctl.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const raw=await r.text();let d;
+  try{d=JSON.parse(raw)}catch(_){throw Error('Máy chủ không trả JSON hợp lệ. Kiểm tra URL Web App và phiên bản triển khai Apps Script.')}
+  if(d&&d.authRequired){showLogin(d.message);throw Error(d.message)}
+  return d;
+ }catch(e){if(e.name==='AbortError')throw Error('Máy chủ phản hồi quá lâu (quá '+timeout/1000+' giây).');throw e}
+ finally{clearTimeout(t)}
 }
-function giftBadge(name){
- const label=String(name||'Chưa cấu hình loại quà').trim()||'Chưa cấu hình loại quà';
- const color=giftColorMap[norm(label)]||'#e2e8f0';
- return `<span class="gift-tag" style="background:${color};color:#172033;border-color:${color}">${esc(label)}</span>`;
-}
+
+/* ---------- Đăng nhập ---------- */
+function showLogin(msg){token=null;user=null;try{sessionStorage.removeItem('pqToken')}catch(_){}stopCamera();employees=[];renderTable();$('loginMsg').textContent=msg||'';$('login').classList.remove('hidden');$('lgPass').value='';setTimeout(()=>$('lgUser').focus(),50)}
+function setUser(u){user=u;$('deskLabel').textContent='📍 '+u.desk+' ('+u.username+(u.role==='admin'?' • admin':'')+')'}
+$('loginForm').addEventListener('submit',async ev=>{
+ ev.preventDefault();const b=$('lgBtn');b.disabled=true;b.textContent='Đang đăng nhập...';$('loginMsg').textContent='';
+ try{
+  const r=await api({action:'login',username:$('lgUser').value.trim(),password:$('lgPass').value});
+  if(!r.success)throw Error(r.message||'Đăng nhập thất bại.');
+  token=r.token;try{sessionStorage.setItem('pqToken',token)}catch(_){}
+  setUser(r.user);$('login').classList.add('hidden');$('lgPass').value='';loadData();
+ }catch(e){$('loginMsg').textContent=e.message}
+ finally{b.disabled=false;b.textContent='Đăng nhập'}
+});
+$('logoutBtn').addEventListener('click',async()=>{try{await api({action:'logout'},8000)}catch(_){}showLogin('Đã đăng xuất.')});
+$('pwBtn').addEventListener('click',async()=>{
+ const o=prompt('Nhập mật khẩu hiện tại:');if(o===null)return;
+ const n=prompt('Nhập mật khẩu mới (tối thiểu 8 ký tự):');if(n===null)return;
+ if(n!==prompt('Nhập lại mật khẩu mới:')){alert('Mật khẩu nhập lại không khớp.');return}
+ try{const r=await api({action:'changePassword',oldPassword:o,newPassword:n});alert(r.message)}catch(e){alert('Không đổi được mật khẩu: '+e.message)}
+});
+
+/* ---------- Màu loại quà ---------- */
+function setGiftTypes(rows){giftTypes=Array.isArray(rows)?rows:[];giftColorMap={};giftTypes.forEach(x=>{const k=norm(x.name||'');if(k)giftColorMap[k]=/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#e2e8f0'})}
+function giftBadge(name){const label=String(name||'Chưa cấu hình loại quà').trim()||'Chưa cấu hình loại quà',c=giftColorMap[norm(label)]||'#e2e8f0';return `<span class="gift-tag" style="background:${c};color:#172033;border-color:${c}">${esc(label)}</span>`}
 function renderGiftLegend(){
  const names=giftTypes.length?giftTypes.map(x=>x.name):[...new Set(employees.map(e=>(e.loaiQua||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
- $('giftLegend').innerHTML=names.length?'<span class="gift-legend-label">MÀU LOẠI QUÀ:</span>'+names.map(n=>giftBadge(n)).join(''):'<span class="muted">Chưa có dữ liệu loại quà để phân màu.</span>';
+ $('giftLegend').innerHTML=names.length?'<span class="gift-legend-label">MÀU LOẠI QUÀ:</span>'+names.map(giftBadge).join(''):'<span class="muted">Chưa có dữ liệu loại quà để phân màu.</span>';
 }
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function apiGet(action){
- const url=API_URL+'?action='+encodeURIComponent(action)+'&_='+Date.now();
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),25000);
+
+/* ---------- Dữ liệu ---------- */
+function updateStats(){const d=employees.filter(isDone).length;$('total').textContent=employees.length;$('done').textContent=d;$('remain').textContent=employees.length-d}
+async function loadData(silent){
+ if(loading||!token)return;loading=true;
+ const btn=$('refreshBtn'),st=$('refreshStatus');
+ if(!silent){btn.disabled=true;btn.textContent='Đang tải...';st.textContent='Đang kết nối Google Sheets...'}
  try{
-  const r=await fetch(url,{method:'GET',cache:'no-store',redirect:'follow',signal:controller.signal});
-  const raw=await r.text();
-  if(!r.ok)throw Error('HTTP '+r.status);
-  let data;
-  try{data=JSON.parse(raw)}catch(_){throw Error('Máy chủ không trả JSON hợp lệ. Có thể Web App chưa được triển khai đúng phiên bản hoặc yêu cầu bị chuyển sang trang đăng nhập.')}
-  return data;
- }catch(err){
-  if(err.name==='AbortError')throw Error('Máy chủ phản hồi quá lâu (quá 25 giây).');
-  throw err;
- }finally{clearTimeout(timer)}
-}
-async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
-async function loadData(){
- const btn=$('refreshBtn'), status=$('refreshStatus');
- if(btn&&btn.disabled)return;
- if(btn){btn.disabled=true;btn.textContent='Đang tải...'}
- if(status)status.textContent='Đang kết nối Google Sheets...';
- try{
-  const r=await apiGet('list');
-  if(!r||!r.success)throw Error(r?.message||'API danh sách không trả success=true.');
+  const r=await api({action:'list'});
+  if(!r.success)throw Error(r.message||'API danh sách không trả success=true.');
   if(!Array.isArray(r.data))throw Error('Phản hồi API thiếu danh sách nhân viên (data).');
-  employees=r.data;
-  $('total').textContent=r.stats?.total??employees.length;
-  $('done').textContent=r.stats?.done??employees.filter(isDone).length;
-  $('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;
-  renderTable();
-  // Đồng bộ màu là chức năng phụ, không được chặn nút làm mới danh sách.
-  try{
-   const colors=await apiGet('giftTypes');
-   if(colors&&colors.success)setGiftTypes(colors.giftTypes||[]);
-   else setGiftTypes([]);
-  }catch(colorErr){
-   console.warn('Không đồng bộ được màu loại quà:',colorErr);
-   setGiftTypes([]);
-  }
-  renderGiftLegend();
-  if(status)status.textContent='Đã cập nhật '+new Date().toLocaleTimeString('vi-VN');
-  const banner=$('banner');
-  if(banner.classList.contains('bad')&&banner.textContent.includes('Lỗi kết nối Google Sheets'))banner.style.display='none';
-  $('scanInput').focus();
+  employees=r.data;employees.forEach(e=>e._h=norm([e.stt,e.maNV,e.soPhu,e.hoTen,e.boPhan].join(' ')));
+  if(r.user)setUser(r.user);
+  setGiftTypes(r.giftTypes);updateStats();renderTable();renderGiftLegend();
+  st.textContent='Đã cập nhật '+new Date().toLocaleTimeString('vi-VN');
+  const b=$('banner');if(b.classList.contains('bad')&&/làm mới/i.test(b.textContent))b.style.display='none';
  }catch(e){
-  if(status)status.textContent='Lỗi cập nhật: '+e.message;
-  showBanner('bad','Không làm mới được dữ liệu', '', e.message+' | Hãy kiểm tra URL Web App, quyền truy cập và phiên bản triển khai Apps Script.');
-  console.error('loadData failed:',e);
- }finally{
-  if(btn){btn.disabled=false;btn.textContent='↻ Làm mới dữ liệu'}
- }
+  if(token){st.textContent='Lỗi cập nhật: '+e.message;if(!silent)showBanner('bad','Không làm mới được dữ liệu','',e.message)}
+ }finally{loading=false;btn.disabled=false;btn.textContent='↻ Làm mới dữ liệu'}
 }
 function renderTable(){
- const q=norm($('filter').value),f=$('statusFilter').value;const body=$('tbody');body.innerHTML='';
- employees.forEach(e=>{if(f==='DONE'&&!isDone(e)||f==='WAIT'&&isDone(e))return;
- const hay=norm([e.stt,e.maNV,e.soPhu,e.hoTen,e.boPhan].join(' '));if(q&&!hay.includes(q))return;
- const tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(e.stt||'-')}</b></td><td><b>${esc(e.maNV||'-')}</b></td><td>${esc(e.soPhu||'-')}</td><td><b>${esc(e.hoTen)}</b></td><td>${esc(e.boPhan||'-')}</td><td>${e.loaiQua?giftBadge(e.loaiQua):'<span class="muted">Chưa cấu hình</span>'}</td><td><span class="tag ${isDone(e)?'done':'wait'}">${isDone(e)?'Đã nhận':'Chưa nhận'}</span></td><td>${esc(e.thoiGian||'-')}</td><td>${isDone(e)?'':`<button class="good" onclick="selectAndClaim(${e.rowIndex})">Phát quà</button>`}</td>`;body.appendChild(tr)});
+ const q=norm($('filter').value),f=$('statusFilter').value,out=[];let match=0;
+ for(const e of employees){
+  const d=isDone(e);if(f==='DONE'&&!d||f==='WAIT'&&d)continue;if(q&&!e._h.includes(q))continue;
+  if(++match>ROW_LIMIT)continue;
+  out.push(`<tr><td><b>${esc(e.stt||'-')}</b></td><td><b>${esc(e.maNV||'-')}</b></td><td>${esc(e.soPhu||'-')}</td><td><b>${esc(e.hoTen)}</b></td><td>${esc(e.boPhan||'-')}</td><td>${e.loaiQua?giftBadge(e.loaiQua):'<span class="muted">Chưa cấu hình</span>'}</td><td><span class="tag ${d?'done':'wait'}">${d?'Đã nhận':'Chưa nhận'}</span></td><td>${esc(e.thoiGian||'-')}${d&&e.quayPhat?'<br><span class="muted">'+esc(e.quayPhat)+'</span>':''}</td><td>${d?'':`<button class="good" onclick="selectAndClaim(${e.rowIndex})">Phát quà</button>`}</td></tr>`);
+ }
+ $('tbody').innerHTML=out.join('');
+ $('moreRow').textContent=match>ROW_LIMIT?`Đang hiển thị ${ROW_LIMIT}/${match} dòng khớp. Hãy dùng ô lọc để thu hẹp danh sách.`:'';
 }
-function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function showBanner(kind,title,emp,detail){
  const b=$('banner');b.className=kind;b.style.display='block';
  if(!emp){b.innerHTML=`<b>${esc(title)}</b><div>${esc(detail||'')}</div>`;return}
  const done=isDone(emp);
- b.innerHTML=`<div><b>${done?'⛔ ĐÃ NHẬN QUÀ':'✓ ĐÚNG NHÂN VIÊN - CHƯA NHẬN'}</b></div><div class="name">${esc(emp.hoTen)}</div><div class="meta"><b>STT trong danh sách: ${esc(emp.stt||'-')}</b> | Mã NV: ${esc(emp.maNV||'-')} | Số phụ: ${esc(emp.soPhu||'-')}<br><b>Bộ phận:</b> ${esc(emp.boPhan||'Chưa cập nhật')}</div><div class="gift">🎁 ${giftBadge(emp.loaiQua||'Chưa cấu hình loại quà')}</div><div>${done?'Đã nhận lúc: '+esc(emp.thoiGian)+' | '+esc(emp.quayPhat):'Sẵn sàng xác nhận phát quà'}</div><div class="actions">${done?`<button class="danger" onclick="undo(${emp.rowIndex})">Hoàn tác</button>`:`<button class="good" onclick="claim(${emp.rowIndex})">✔ Xác nhận đã trao quà</button>`}<button class="secondary" onclick="clearResult()">Quét người tiếp theo</button></div>`;
+ b.innerHTML=`<div><b>${done?'⛔ ĐÃ NHẬN QUÀ':'✓ ĐÚNG NHÂN VIÊN - CHƯA NHẬN'}</b></div><div class="name">${esc(emp.hoTen)}</div><div class="meta"><b>STT trong danh sách: ${esc(emp.stt||'-')}</b> | Mã NV: ${esc(emp.maNV||'-')} | Số phụ: ${esc(emp.soPhu||'-')}<br><b>Bộ phận:</b> ${esc(emp.boPhan||'Chưa cập nhật')}</div><div class="gift">🎁 ${giftBadge(emp.loaiQua||'Chưa cấu hình loại quà')}</div><div>${done?'Đã nhận lúc: '+esc(emp.thoiGian)+' | '+esc(emp.quayPhat):'Sẵn sàng xác nhận phát quà tại '+esc(user?user.desk:'')}</div><div class="actions">${done?`<button class="danger" onclick="undo(${emp.rowIndex})">Hoàn tác</button>`:`<button class="good" onclick="claim(${emp.rowIndex})">✔ Xác nhận đã trao quà</button>`}<button class="secondary" onclick="clearResult()">Quét người tiếp theo</button></div>`;
 }
 function clearResult(){$('banner').style.display='none';$('candidates').innerHTML='';currentEmployee=null;$('scanInput').value='';$('scanInput').focus()}
+function showCandidates(list,msg){
+ showBanner('warn',msg,'','');const box=$('candidates');box.innerHTML='';
+ list.forEach(e=>{const b=document.createElement('button');b.textContent=`STT ${e.stt||'-'} | ${e.hoTen} | ${e.maNV||'-'} | ${e.boPhan||'-'}`;b.onclick=()=>{currentEmployee=e;showBanner(isDone(e)?'bad':'ok','',e,'')};box.appendChild(b)});
+}
+function handleLookup(r,warnMsg){
+ $('candidates').innerHTML='';
+ if(r.found){currentEmployee=r.employee;showBanner(isDone(r.employee)?'bad':'ok','',r.employee,'')}
+ else if(r.candidates?.length)showCandidates(r.candidates,warnMsg||r.message||'Chưa khớp chính xác. Chọn đúng nhân viên.');
+ else showBanner('bad','Không tìm thấy nhân viên.','',r.message||'Kiểm tra mã quét hoặc danh sách Google Sheet.');
+}
 async function lookup(){
  if(busy)return;const q=$('scanInput').value.trim();if(!q)return;busy=true;
- try{const r=await apiPost({action:'lookup',q});$('candidates').innerHTML='';
- if(r.found){currentEmployee=r.employee;showBanner(isDone(r.employee)?'bad':'ok','',r.employee,'')}
- else if(r.candidates?.length){showBanner('warn',r.message||'Chưa khớp chính xác. Chọn đúng nhân viên.','','');r.candidates.forEach(e=>{const btn=document.createElement('button');btn.textContent=`STT ${e.stt||'-'} | ${e.hoTen} | ${e.maNV||'-'} | ${e.boPhan||'-'}`;btn.onclick=()=>{currentEmployee=e;showBanner(isDone(e)?'bad':'ok','',e,'')};$('candidates').appendChild(btn)})}
- else showBanner('bad','Không tìm thấy nhân viên.','','Kiểm tra mã quét hoặc danh sách Google Sheet.');
- }catch(e){showBanner('bad','Lỗi tra cứu: '+e.message,'','')}finally{busy=false;$('scanInput').value='';$('scanInput').focus()}
+ try{handleLookup(await api({action:'lookup',q}))}
+ catch(e){if(token)showBanner('bad','Lỗi tra cứu: '+e.message,'','')}
+ finally{busy=false;$('scanInput').value='';$('scanInput').focus()}
 }
+function applyRecord(rec){const e=byRow(rec.rowIndex);if(e)Object.assign(e,{trangThai:rec.trangThai,thoiGian:rec.thoiGian,quayPhat:rec.quayPhat});return e||rec}
 async function claim(rowIndex){
- const e=employees.find(x=>x.rowIndex===rowIndex);if(!e)return;
+ const e=byRow(rowIndex);if(!e||busy)return;
  if(!confirm(`Xác nhận đã trao "${e.loaiQua}" cho ${e.hoTen} (${e.maNV})?`))return;
- try{const r=await apiPost({action:'claim',rowIndex,maNV:e.maNV,hoTen:e.hoTen,soPhu:e.soPhu,quayPhat:$('desk').value.trim()||'Quầy 1'});if(!r.success){alert(r.message);await loadData();return}await loadData();const updated=employees.find(x=>x.rowIndex===rowIndex);showBanner('ok','',updated||r.record,'')}
- catch(err){alert('Không ghi nhận được: '+err.message)}
+ busy=true;
+ try{
+  const r=await api({action:'claim',rowIndex,maNV:e.maNV,hoTen:e.hoTen,soPhu:e.soPhu});
+  if(!r.success){alert(r.message);busy=false;await loadData(true);return}
+  const u=applyRecord(r.record);updateStats();renderTable();showBanner('ok','',u,'');
+ }catch(err){if(token)alert('Không ghi nhận được: '+err.message)}
+ finally{busy=false}
 }
-async function selectAndClaim(row){const e=employees.find(x=>x.rowIndex===row);if(!e)return;currentEmployee=e;showBanner('ok','',e,'');window.scrollTo({top:0,behavior:'smooth'})}
+function selectAndClaim(row){const e=byRow(row);if(!e)return;currentEmployee=e;showBanner('ok','',e,'');window.scrollTo({top:0,behavior:'smooth'})}
 async function undo(rowIndex){
- const e=employees.find(x=>x.rowIndex===rowIndex);if(!e||!confirm(`Hoàn tác trạng thái nhận quà của ${e.hoTen}?`))return;
- try{const r=await apiPost({action:'undo',rowIndex,maNV:e.maNV,hoTen:e.hoTen,soPhu:e.soPhu});if(!r.success)throw Error(r.message);await loadData();const updated=employees.find(x=>x.rowIndex===rowIndex);showBanner('ok','',updated,'')}
- catch(err){alert('Không hoàn tác được: '+err.message)}
+ const e=byRow(rowIndex);if(!e||busy||!confirm(`Hoàn tác trạng thái nhận quà của ${e.hoTen}?`))return;
+ busy=true;
+ try{
+  const r=await api({action:'undo',rowIndex,maNV:e.maNV,hoTen:e.hoTen,soPhu:e.soPhu});
+  if(!r.success)throw Error(r.message);
+  Object.assign(e,{trangThai:'',thoiGian:'',quayPhat:''});updateStats();renderTable();showBanner('ok','',e,'');
+ }catch(err){if(token)alert('Không hoàn tác được: '+err.message)}
+ finally{busy=false}
 }
-$('refreshBtn').addEventListener('click',loadData);
-$('scanInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup()}});
-$('scanInput').addEventListener('blur',()=>{});
+
+/* ---------- Camera / QR / OCR ---------- */
 async function toggleCamera(){
  if(cameraStream){stopCamera();return}
  try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('video').srcObject=cameraStream;$('cameraBox').style.display='block'}
  catch(e){alert('Không mở được camera. Hãy dùng HTTPS và cấp quyền camera. '+e.message)}
 }
 function stopCamera(){if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('video').srcObject=null;$('cameraBox').style.display='none'}
-
 async function ocrCamera(){
  if(!cameraStream||busy)return;
  if(!window.Tesseract){alert('Không tải được thư viện OCR. Kiểm tra Internet rồi tải lại trang.');return}
@@ -173,28 +198,30 @@ async function ocrCamera(){
   const v=$('video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
   if(!c.width)throw Error('Camera chưa sẵn sàng.');
   c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  const result=await ocrWorker.recognize(c);
-  const raw=(result.data.text||'').trim();
+  const raw=((await ocrWorker.recognize(c)).data.text||'').trim();
   if(!raw)throw Error('Không đọc được chữ. Hãy đưa thẻ gần hơn, đủ sáng và tránh lóa.');
-  $('scanInput').value=raw;
-  const r=await apiPost({action:'lookup',q:raw});
-  $('candidates').innerHTML='';
-  if(r.found){currentEmployee=r.employee;showBanner(isDone(r.employee)?'bad':'ok','',r.employee,'')}
-  else if(r.candidates?.length){
-   showBanner('warn','OCR đã đọc được nội dung nhưng cần người phát xác nhận.','','');
-   r.candidates.forEach(e=>{const btn=document.createElement('button');btn.textContent=`STT ${e.stt||'-'} | ${e.hoTen} | ${e.maNV||'-'} | ${e.boPhan||'-'}`;btn.onclick=()=>{currentEmployee=e;showBanner(isDone(e)?'bad':'ok','',e,'')};$('candidates').appendChild(btn)});
-  }else showBanner('bad','Chưa nhận diện được nhân viên từ ảnh thẻ.','','Thử lại hoặc dùng đầu đọc USB.');
- }catch(e){showBanner('bad','Lỗi OCR: '+e.message,'','')}
+  handleLookup(await api({action:'lookup',q:raw}),'OCR đã đọc được nội dung nhưng cần người phát xác nhận.');
+ }catch(e){if(token)showBanner('bad','Lỗi OCR: '+e.message,'','')}
  finally{busy=false;$('scanInput').value='';$('scanInput').focus()}
 }
-
 async function scanCamera(){
  if(!cameraStream)return;
  if(!('BarcodeDetector' in window)){alert('Trình duyệt này chưa hỗ trợ đọc QR/mã vạch camera. Dùng đầu đọc USB hoặc Chrome/Edge mới.');return}
- try{const detector=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e']});const codes=await detector.detect($('video'));if(!codes.length){alert('Chưa đọc được mã. Đưa thẻ gần camera, đủ sáng và thử lại.');return}$('scanInput').value=codes[0].rawValue;await lookup()}
+ try{const d=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e']});const codes=await d.detect($('video'));
+  if(!codes.length){alert('Chưa đọc được mã. Đưa thẻ gần camera, đủ sáng và thử lại.');return}
+  $('scanInput').value=codes[0].rawValue;await lookup()}
  catch(e){alert('Lỗi đọc mã: '+e.message)}
 }
+
+/* ---------- Gắn sự kiện & khởi động ---------- */
+$('refreshBtn').addEventListener('click',()=>loadData());
+$('lookupBtn').addEventListener('click',lookup);$('camBtn').addEventListener('click',toggleCamera);
+$('qrBtn').addEventListener('click',scanCamera);$('ocrBtn').addEventListener('click',ocrCamera);$('camOffBtn').addEventListener('click',stopCamera);
+$('scanInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup()}});
+$('filter').addEventListener('input',()=>{clearTimeout(filterTimer);filterTimer=setTimeout(renderTable,200)});
+$('statusFilter').addEventListener('change',renderTable);
+setInterval(()=>{if(token&&!busy&&!document.hidden&&document.activeElement!==$('filter'))loadData(true)},AUTO_REFRESH_MS);
 window.addEventListener('pagehide',()=>{stopCamera();if(ocrWorker)ocrWorker.terminate()});
-loadData();
+if(token){$('login').classList.add('hidden');loadData()}else showLogin('');
 </script>
 </body></html>
