@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phát quà công nhân | FINAL</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>
+:root{--navy:#173b73;--blue:#2563eb;--bg:#f3f6fb;--line:#dbe3ef;--green:#15803d;--red:#b91c1c;--orange:#c2410c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0}header small{opacity:.85}.wrap{max-width:1250px;margin:18px auto;padding:0 14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 8px #162d4b0a}
+.stat span{display:block;color:#64748b;font-size:12px;font-weight:700;text-transform:uppercase}.stat b{font-size:27px}
+h2{font-size:17px;margin:0 0 12px}.scanrow{display:flex;gap:8px}.scanrow input{flex:1;min-width:0;font-size:22px;padding:13px;border:2px solid var(--blue);border-radius:9px;outline:0}
+button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--blue);color:white}button:disabled{opacity:.5;cursor:wait}.secondary{background:#e8eef7;color:#1e3a5f}.good{background:var(--green)}.danger{background:var(--red)}.muted{color:#64748b;font-size:13px}
+#banner{display:none;margin-top:14px;padding:18px;border:2px solid var(--line);border-radius:10px;background:#f8fafc}
+#banner.ok{display:block;background:#ecfdf3;border-color:#22a06b}#banner.bad{display:block;background:#fff1f2;border-color:#e11d48}#banner.warn{display:block;background:#fff7ed;border-color:#f59e0b}
+.name{font-size:27px;font-weight:850;margin:4px 0}.meta{color:#475569}.gift{font-size:22px;font-weight:800;margin:8px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.candidates button{display:block;width:100%;text-align:left;margin-top:7px;background:#eef4ff;color:#173b73;border:1px solid #cbdaf4}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.toolbar input,.toolbar select{padding:9px;border:1px solid #cbd5e1;border-radius:7px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:10px 9px;border-bottom:1px solid #e8edf4;text-align:left;font-size:13px}th{background:#f8fafc;color:#475569;position:sticky;top:0}
+.tag{padding:4px 8px;border-radius:20px;font-weight:700;font-size:11px;background:#e2e8f0}.tag.done{background:#fee2e2;color:#991b1b}.tag.wait{background:#dcfce7;color:#166534}
+.camera{display:none;margin-top:12px}.camera video{width:100%;max-height:320px;background:#111;border-radius:8px}.hidden{display:none}
+@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.scanrow{flex-wrap:wrap}.scanrow input{flex-basis:100%}.name{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div><h1>🎁 PHÁT QUÀ CÔNG NHÂN</h1><small>Quét thẻ nhân viên • Đầu đọc USB • Ghi nhận tập trung Google Sheets</small></div><div><button class="secondary" onclick="loadData()">↻ Làm mới dữ liệu</button></div></header>
+<main class="wrap">
+<div class="grid">
+ <div class="stat"><span>Tổng nhân viên</span><b id="total">0</b></div>
+ <div class="stat"><span>Đã nhận quà</span><b id="done">0</b></div>
+ <div class="stat"><span>Chưa nhận</span><b id="remain">0</b></div>
+</div>
+<section class="panel">
+<h2>1. Quét thẻ / Nhập mã</h2>
+<div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Quét thẻ USB tại đây hoặc nhập mã NV / mã thẻ..." autofocus><button onclick="lookup()">Tra cứu</button><button class="secondary" onclick="toggleCamera()">📷 Camera</button></div>
+<p class="muted">Đầu đọc USB loại bàn phím (keyboard wedge): click vào ô trên rồi quét thẻ. Khi đầu đọc gửi phím Enter, hệ thống tự tra cứu. Camera hỗ trợ QR/mã vạch nếu trình duyệt có BarcodeDetector.</p>
+<div class="camera" id="cameraBox"><video id="video" autoplay muted playsinline></video><div class="actions"><button onclick="scanCamera()">Quét QR / mã vạch</button><button class="good" onclick="ocrCamera()">Đọc chữ trên thẻ (OCR)</button><button class="secondary" onclick="stopCamera()">Tắt camera</button></div></div>
+<div id="banner"></div><div class="candidates" id="candidates"></div>
+</section>
+<section class="panel" style="margin-top:14px">
+<h2>2. Danh sách phát quà</h2>
+<div class="toolbar"><input id="filter" placeholder="Lọc mã, tên, bộ phận..." oninput="renderTable()"><select id="statusFilter" onchange="renderTable()"><option value="ALL">Tất cả trạng thái</option><option value="WAIT">Chưa nhận</option><option value="DONE">Đã nhận</option></select><input id="desk" placeholder="Tên quầy phát" value="Quầy 1" style="max-width:150px"></div>
+<div class="tablewrap"><table><thead><tr><th>ID thẻ từ</th><th>Mã NV</th><th>Số phụ</th><th>Họ tên</th><th>Bộ phận</th><th>Loại quà</th><th>Trạng thái</th><th>Thời gian</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+</section>
+</main>
+<script>
+const API_URL = 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE';
+let employees=[], cameraStream=null, busy=false, currentEmployee=null, ocrWorker=null;
+const $=id=>document.getElementById(id);
+function isDone(e){return /đã nhận|da nhan|đã phát|da phat/i.test(e.trangThai||'')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function apiGet(action){const r=await fetch(API_URL+'?action='+encodeURIComponent(action),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function loadData(){
+ try{const r=await apiGet('list');if(!r.success)throw Error(r.message||'Không tải được dữ liệu');employees=r.data||[];$('total').textContent=r.stats?.total??employees.length;$('done').textContent=r.stats?.done??employees.filter(isDone).length;$('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;renderTable();$('scanInput').focus()}
+ catch(e){showBanner('bad','Lỗi kết nối Google Sheets: '+e.message,'','')}
+}
+function renderTable(){
+ const q=norm($('filter').value),f=$('statusFilter').value;const body=$('tbody');body.innerHTML='';
+ employees.forEach(e=>{if(f==='DONE'&&!isDone(e)||f==='WAIT'&&isDone(e))return;
+ const hay=norm([e.idTheTu,e.maNV,e.soPhu,e.hoTen,e.boPhan].join(' '));if(q&&!hay.includes(q))return;
+ const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(e.idTheTu||'-')}</td><td><b>${esc(e.maNV||'-')}</b></td><td>${esc(e.soPhu||'-')}</td><td><b>${esc(e.hoTen)}</b></td><td>${esc(e.boPhan||'-')}</td><td>${esc(e.loaiQua||'-')}</td><td><span class="tag ${isDone(e)?'done':'wait'}">${isDone(e)?'Đã nhận':'Chưa nhận'}</span></td><td>${esc(e.thoiGian||'-')}</td><td>${isDone(e)?'':`<button class="good" onclick="selectAndClaim(${e.rowIndex})">Phát quà</button>`}</td>`;body.appendChild(tr)});
+}
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function showBanner(kind,title,emp,detail){
+ const b=$('banner');b.className=kind;b.style.display='block';
+ if(!emp){b.innerHTML=`<b>${esc(title)}</b><div>${esc(detail||'')}</div>`;return}
+ const done=isDone(emp);
+ b.innerHTML=`<div><b>${done?'⛔ ĐÃ NHẬN QUÀ':'✓ ĐÚNG NHÂN VIÊN - CHƯA NHẬN'}</b></div><div class="name">${esc(emp.hoTen)}</div><div class="meta">Mã NV: ${esc(emp.maNV||'-')} | ID thẻ: ${esc(emp.idTheTu||'-')} | Số phụ: ${esc(emp.soPhu||'-')}<br>${esc(emp.boPhan||'')}</div><div class="gift">🎁 ${esc(emp.loaiQua||'Chưa cấu hình loại quà')}</div><div>${done?'Đã nhận lúc: '+esc(emp.thoiGian)+' | '+esc(emp.quayPhat):'Sẵn sàng xác nhận phát quà'}</div><div class="actions">${done?`<button class="danger" onclick="undo(${emp.rowIndex})">Hoàn tác</button>`:`<button class="good" onclick="claim(${emp.rowIndex})">✔ Xác nhận đã trao quà</button>`}<button class="secondary" onclick="clearResult()">Quét người tiếp theo</button></div>`;
+}
+function clearResult(){$('banner').style.display='none';$('candidates').innerHTML='';currentEmployee=null;$('scanInput').value='';$('scanInput').focus()}
+async function lookup(){
+ if(busy)return;const q=$('scanInput').value.trim();if(!q)return;busy=true;
+ try{const r=await apiPost({action:'lookup',q});$('candidates').innerHTML='';
+ if(r.found){currentEmployee=r.employee;showBanner(isDone(r.employee)?'bad':'ok','',r.employee,'')}
+ else if(r.candidates?.length){showBanner('warn',r.message||'Chưa khớp chính xác. Chọn đúng nhân viên.','','');r.candidates.forEach(e=>{const btn=document.createElement('button');btn.textContent=`${e.hoTen} | ${e.maNV} | ${e.boPhan}`;btn.onclick=()=>{currentEmployee=e;showBanner(isDone(e)?'bad':'ok','',e,'')};$('candidates').appendChild(btn)})}
+ else showBanner('bad','Không tìm thấy nhân viên: '+q,'','Kiểm tra ID thẻ, mã nhân viên hoặc danh sách Google Sheet.');
+ }catch(e){showBanner('bad','Lỗi tra cứu: '+e.message,'','')}finally{busy=false;$('scanInput').select()}
+}
+async function claim(rowIndex){
+ const e=employees.find(x=>x.rowIndex===rowIndex);if(!e)return;
+ if(!confirm(`Xác nhận đã trao "${e.loaiQua}" cho ${e.hoTen} (${e.maNV})?`))return;
+ try{const r=await apiPost({action:'claim',rowIndex,maNV:e.maNV,quayPhat:$('desk').value.trim()||'Quầy 1'});if(!r.success){alert(r.message);await loadData();return}await loadData();const updated=employees.find(x=>x.rowIndex===rowIndex);showBanner('ok','',updated||r.record,'')}
+ catch(err){alert('Không ghi nhận được: '+err.message)}
+}
+async function selectAndClaim(row){const e=employees.find(x=>x.rowIndex===row);if(!e)return;currentEmployee=e;showBanner('ok','',e,'');window.scrollTo({top:0,behavior:'smooth'})}
+async function undo(rowIndex){
+ const e=employees.find(x=>x.rowIndex===rowIndex);if(!e||!confirm(`Hoàn tác trạng thái nhận quà của ${e.hoTen}?`))return;
+ try{const r=await apiPost({action:'undo',rowIndex,maNV:e.maNV});if(!r.success)throw Error(r.message);await loadData();const updated=employees.find(x=>x.rowIndex===rowIndex);showBanner('ok','',updated,'')}
+ catch(err){alert('Không hoàn tác được: '+err.message)}
+}
+$('scanInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup()}});
+$('scanInput').addEventListener('blur',()=>{});
+async function toggleCamera(){
+ if(cameraStream){stopCamera();return}
+ try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('video').srcObject=cameraStream;$('cameraBox').style.display='block'}
+ catch(e){alert('Không mở được camera. Hãy dùng HTTPS và cấp quyền camera. '+e.message)}
+}
+function stopCamera(){if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('video').srcObject=null;$('cameraBox').style.display='none'}
+
+async function ocrCamera(){
+ if(!cameraStream||busy)return;
+ if(!window.Tesseract){alert('Không tải được thư viện OCR. Kiểm tra Internet rồi tải lại trang.');return}
+ busy=true;
+ try{
+  if(!ocrWorker)ocrWorker=await Tesseract.createWorker('eng');
+  const v=$('video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  if(!c.width)throw Error('Camera chưa sẵn sàng.');
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const result=await ocrWorker.recognize(c);
+  const raw=(result.data.text||'').trim();
+  if(!raw)throw Error('Không đọc được chữ. Hãy đưa thẻ gần hơn, đủ sáng và tránh lóa.');
+  $('scanInput').value=raw;
+  const r=await apiPost({action:'lookup',q:raw});
+  $('candidates').innerHTML='';
+  if(r.found){currentEmployee=r.employee;showBanner(isDone(r.employee)?'bad':'ok','',r.employee,'')}
+  else if(r.candidates?.length){
+   showBanner('warn','OCR đã đọc được nội dung nhưng cần người phát xác nhận.','','');
+   r.candidates.forEach(e=>{const btn=document.createElement('button');btn.textContent=`${e.hoTen} | ${e.maNV} | ID: ${e.idTheTu} | ${e.boPhan}`;btn.onclick=()=>{currentEmployee=e;showBanner(isDone(e)?'bad':'ok','',e,'')};$('candidates').appendChild(btn)});
+  }else showBanner('bad','Chưa nhận diện được nhân viên từ ảnh thẻ.','','Thử lại hoặc dùng đầu đọc USB.');
+ }catch(e){showBanner('bad','Lỗi OCR: '+e.message,'','')}
+ finally{busy=false}
+}
+
+async function scanCamera(){
+ if(!cameraStream)return;
+ if(!('BarcodeDetector' in window)){alert('Trình duyệt này chưa hỗ trợ đọc QR/mã vạch camera. Dùng đầu đọc USB hoặc Chrome/Edge mới.');return}
+ try{const detector=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e']});const codes=await detector.detect($('video'));if(!codes.length){alert('Chưa đọc được mã. Đưa thẻ gần camera, đủ sáng và thử lại.');return}$('scanInput').value=codes[0].rawValue;await lookup()}
+ catch(e){alert('Lỗi đọc mã: '+e.message)}
+}
+window.addEventListener('pagehide',()=>{stopCamera();if(ocrWorker)ocrWorker.terminate()});
+loadData();
+</script>
+</body></html>
