@@ -20,6 +20,10 @@ function doGet(e) {
   try {
     if (action === 'health') return json_({success:true, message:'API Phát quà FINAL hoạt động', spreadsheet: db_().getName()});
     if (action === 'list') return json_(listEmployees_());
+    if (action === 'giftTypes') {
+      const employees = readAllEmployees_();
+      return json_({success:true,giftTypes:syncGiftTypes_(employees)});
+    }
     if (action === 'lookup') return json_(lookupEmployee_((e.parameter && e.parameter.q) || ''));
     return json_({success:false,message:'Action không hợp lệ'});
   } catch (err) { return json_({success:false,message:err.message || String(err)}); }
@@ -69,43 +73,16 @@ function readAllEmployees_() {
   return data;
 }
 function listEmployees_() {
-  // Danh sách nhân viên là chức năng cốt lõi: lỗi cấu hình màu không được làm hỏng API list.
+  // API danh sach chi doc tab nhan vien; khong phu thuoc tab cau hinh mau.
   const data=readAllEmployees_();
   const done=data.filter(x=>isDone_(x.trangThai)).length;
-  let giftTypes=[], giftConfigWarning='';
-  try {
-    giftTypes=syncGiftTypes_(data);
-  } catch (err) {
-    // Vẫn trả danh sách và cho phép quét/phát/hoàn tác khi tab LoaiQua gặp sự cố.
-    giftConfigWarning='Không tải được cấu hình màu loại quà: '+(err.message||String(err));
-  }
   return {
     success:true,
     data:data.map(publicEmployee_),
-    giftTypes:giftTypes,
-    giftConfigWarning:giftConfigWarning,
     stats:{total:data.length,done:done,remain:data.length-done}
   };
 }
-function rowToObj_(r,rowIndex,stt) {
-  return {rowIndex:rowIndex,stt:stt||0,idTheTu:String(r[0]||'').trim(),maNV:String(r[1]||'').trim(),
-    soPhu:String(r[2]||'').trim(),hoTen:String(r[3]||'').trim(),boPhan:String(r[4]||'').trim(),
-    loaiQua:String(r[5]||'').trim(),trangThai:String(r[6]||'').trim(),
-    thoiGian:String(r[7]||'').trim(),quayPhat:String(r[8]||'').trim()};
-}
-// DTO công khai: tuyệt đối không trả ID thẻ từ máy chủ về trình duyệt.
-function publicEmployee_(e) {
-  return {rowIndex:e.rowIndex,stt:e.stt,maNV:e.maNV,soPhu:e.soPhu,hoTen:e.hoTen,
-    boPhan:e.boPhan,loaiQua:e.loaiQua,trangThai:e.trangThai,thoiGian:e.thoiGian,quayPhat:e.quayPhat};
-}
-function withPosition_(employee) {
-  const all=readAllEmployees_();
-  const found=all.find(x=>x.rowIndex===employee.rowIndex);
-  employee.stt=found?found.stt:0;
-  return employee;
-}
-function isDone_(s) { return /đã nhận|da nhan|đã phát|da phat/i.test(String(s||'')); }
-function norm_(s) { return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+
 function lookupEmployee_(q) {
   const query=String(q||'').trim();
   if (!query) return {success:false,found:false,message:'Vui lòng quét hoặc nhập mã thẻ.'};

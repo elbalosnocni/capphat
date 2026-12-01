@@ -21,12 +21,12 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:10px 9px;border-bottom:1px solid #e8edf4;text-align:left;font-size:13px}th{background:#f8fafc;color:#475569;position:sticky;top:0}
 .tag{padding:4px 8px;border-radius:20px;font-weight:700;font-size:11px;background:#e2e8f0}.tag.done{background:#fee2e2;color:#991b1b}.tag.wait{background:#dcfce7;color:#166534}
 .gift-tag{display:inline-flex;align-items:center;padding:5px 10px;border-radius:7px;font-size:12px;font-weight:800;border:1px solid transparent;white-space:nowrap}.gift-legend{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.gift-legend-label{font-size:12px;font-weight:800;color:#475569;margin-right:2px}
-.camera{display:none;margin-top:12px}.camera video{width:100%;max-height:320px;background:#111;border-radius:8px}.hidden{display:none}
+.refresh-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.refresh-status{font-size:12px;opacity:.9}.camera{display:none;margin-top:12px}.camera video{width:100%;max-height:320px;background:#111;border-radius:8px}.hidden{display:none}
 @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.scanrow{flex-wrap:wrap}.scanrow input{flex-basis:100%}.name{font-size:22px}}
 </style>
 </head>
 <body>
-<header><div><h1>🎁 PHÁT QUÀ CÔNG NHÂN</h1><small>Quét thẻ nhân viên • Đầu đọc USB • Ghi nhận tập trung Google Sheets</small></div><div><button class="secondary" onclick="loadData()">↻ Làm mới dữ liệu</button></div></header>
+<header><div><h1>🎁 PHÁT QUÀ CÔNG NHÂN</h1><small>Quét thẻ nhân viên • Đầu đọc USB • Ghi nhận tập trung Google Sheets</small></div><div class="refresh-tools"><button id="refreshBtn" class="secondary" type="button">↻ Làm mới dữ liệu</button><small id="refreshStatus" class="refresh-status" role="status" aria-live="polite">Chưa đồng bộ</small></div></header>
 <main class="wrap">
 <div class="grid">
  <div class="stat"><span>Tổng nhân viên</span><b id="total">0</b></div>
@@ -68,11 +68,57 @@ function renderGiftLegend(){
  $('giftLegend').innerHTML=names.length?'<span class="gift-legend-label">MÀU LOẠI QUÀ:</span>'+names.map(n=>giftBadge(n)).join(''):'<span class="muted">Chưa có dữ liệu loại quà để phân màu.</span>';
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function apiGet(action){const r=await fetch(API_URL+'?action='+encodeURIComponent(action),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function apiGet(action){
+ const url=API_URL+'?action='+encodeURIComponent(action)+'&_='+Date.now();
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),25000);
+ try{
+  const r=await fetch(url,{method:'GET',cache:'no-store',redirect:'follow',signal:controller.signal});
+  const raw=await r.text();
+  if(!r.ok)throw Error('HTTP '+r.status);
+  let data;
+  try{data=JSON.parse(raw)}catch(_){throw Error('Máy chủ không trả JSON hợp lệ. Có thể Web App chưa được triển khai đúng phiên bản hoặc yêu cầu bị chuyển sang trang đăng nhập.')}
+  return data;
+ }catch(err){
+  if(err.name==='AbortError')throw Error('Máy chủ phản hồi quá lâu (quá 25 giây).');
+  throw err;
+ }finally{clearTimeout(timer)}
+}
 async function apiPost(payload){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function loadData(){
- try{const r=await apiGet('list');if(!r.success)throw Error(r.message||'Không tải được dữ liệu');employees=r.data||[];setGiftTypes(r.giftTypes||[]);$('total').textContent=r.stats?.total??employees.length;$('done').textContent=r.stats?.done??employees.filter(isDone).length;$('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;renderGiftLegend();renderTable();$('scanInput').focus()}
- catch(e){showBanner('bad','Lỗi kết nối Google Sheets: '+e.message,'','')}
+ const btn=$('refreshBtn'), status=$('refreshStatus');
+ if(btn&&btn.disabled)return;
+ if(btn){btn.disabled=true;btn.textContent='Đang tải...'}
+ if(status)status.textContent='Đang kết nối Google Sheets...';
+ try{
+  const r=await apiGet('list');
+  if(!r||!r.success)throw Error(r?.message||'API danh sách không trả success=true.');
+  if(!Array.isArray(r.data))throw Error('Phản hồi API thiếu danh sách nhân viên (data).');
+  employees=r.data;
+  $('total').textContent=r.stats?.total??employees.length;
+  $('done').textContent=r.stats?.done??employees.filter(isDone).length;
+  $('remain').textContent=r.stats?.remain??employees.filter(e=>!isDone(e)).length;
+  renderTable();
+  // Đồng bộ màu là chức năng phụ, không được chặn nút làm mới danh sách.
+  try{
+   const colors=await apiGet('giftTypes');
+   if(colors&&colors.success)setGiftTypes(colors.giftTypes||[]);
+   else setGiftTypes([]);
+  }catch(colorErr){
+   console.warn('Không đồng bộ được màu loại quà:',colorErr);
+   setGiftTypes([]);
+  }
+  renderGiftLegend();
+  if(status)status.textContent='Đã cập nhật '+new Date().toLocaleTimeString('vi-VN');
+  const banner=$('banner');
+  if(banner.classList.contains('bad')&&banner.textContent.includes('Lỗi kết nối Google Sheets'))banner.style.display='none';
+  $('scanInput').focus();
+ }catch(e){
+  if(status)status.textContent='Lỗi cập nhật: '+e.message;
+  showBanner('bad','Không làm mới được dữ liệu', '', e.message+' | Hãy kiểm tra URL Web App, quyền truy cập và phiên bản triển khai Apps Script.');
+  console.error('loadData failed:',e);
+ }finally{
+  if(btn){btn.disabled=false;btn.textContent='↻ Làm mới dữ liệu'}
+ }
 }
 function renderTable(){
  const q=norm($('filter').value),f=$('statusFilter').value;const body=$('tbody');body.innerHTML='';
@@ -108,6 +154,7 @@ async function undo(rowIndex){
  try{const r=await apiPost({action:'undo',rowIndex,maNV:e.maNV,hoTen:e.hoTen,soPhu:e.soPhu});if(!r.success)throw Error(r.message);await loadData();const updated=employees.find(x=>x.rowIndex===rowIndex);showBanner('ok','',updated,'')}
  catch(err){alert('Không hoàn tác được: '+err.message)}
 }
+$('refreshBtn').addEventListener('click',loadData);
 $('scanInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup()}});
 $('scanInput').addEventListener('blur',()=>{});
 async function toggleCamera(){

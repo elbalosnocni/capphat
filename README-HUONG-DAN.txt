@@ -76,3 +76,27 @@ KHA NANG ON DINH VA TOI UU (BAN DA HIEU CHINH)
 - Dong bo mau chi ghi cac dong mau con thieu/khong hop le; khong ghi lai toan bo tab LoaiQua moi lan tai trang.
 - Ten loai qua duoc doi chieu sau khi chuan hoa; cac ten trung nhau do khac dau/khoang trang khong tao them mau trung lap trong danh sach API.
 - Da kiem tra cu phap JavaScript cua Code.gs va script giao dien bang Node.js. Chua the kiem thu truc tiep Apps Script, Google Sheets, camera/QR/OCR va dau doc the trong moi truong van hanh thuc te.
+
+
+HUONG DAN CAP NHAT BAN TOI UU V2
+--------------------------------
+1. Cap nhat ca Code.gs va index.html theo goi ZIP nay (khong chi cap nhat rieng giao dien).
+2. Trong Google Apps Script, luu Code.gs, sau do vao Deploy > Manage deployments.
+3. Chon Web app dang dung > Edit > Version: New version > Deploy.
+4. Giu nguyen URL Web App dang duoc gan trong index.html. Neu tao deployment moi co URL khac,
+   cap nhat API_URL trong index.html cho dung URL moi.
+5. Tai lai trang GitHub Pages bang Ctrl+F5 hoac mo tab an danh de bo cache.
+6. Bam Lam moi du lieu. Nut se hien trang thai Dang tai, Da cap nhat gio..., hoac loi cu the.
+7. Neu danh sach nhan vien cap nhat duoc nhung mau loai qua khong cap nhat, kiem tra tab LoaiQua;
+   loi tab mau khong con duoc phep chan viec tai danh sach nhan vien.
+
+THAY DOI KY THUAT V2
+--------------------
+- Tach API list (doc danh sach nhan vien) khoi API giftTypes (dong bo mau). Loi dong bo mau
+  khong lam hong chuc nang lam moi danh sach.
+- Nut Lam moi du lieu duoc gan su kien click rieng, hien trang thai va thong bao loi ro rang.
+- Moi lan tai co tham so chong cache; API co gioi han cho doi 25 giay va thong bao neu tra ve
+  HTML/khong phai JSON.
+- Kiem tra cu phap JavaScript backend va giao dien bang Node.js: dat.
+- Chua the kiem thu truc tiep tai Google Apps Script/Google Sheets cua don vi hoac tren dau doc
+  the va camera thuc te. Can thuc hien buoc Deploy va kiem thu tai moi truong van hanh.
